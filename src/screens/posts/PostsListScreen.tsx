@@ -1,10 +1,9 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import {
     FlatList,
     TouchableOpacity,
     ActivityIndicator,
     View,
-    TextInput,
 } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useFocusEffect } from "@react-navigation/native";
@@ -16,10 +15,7 @@ import { Card } from "../../components/Card";
 import { spacing, colors } from "../../theme";
 import { useAuth } from "../../auth/AuthContext";
 
-type Props = NativeStackScreenProps<
-    PostsStackParamList,
-    "PostsList"
->;
+type Props = NativeStackScreenProps<PostsStackParamList, "PostsList">;
 
 type Post = {
     _id: string;
@@ -29,86 +25,32 @@ type Post = {
 };
 
 export function PostsListScreen({ navigation }: Props) {
-    const { token } = useAuth();
+    const { token, userType } = useAuth();
+    const canEdit = Boolean(token) && userType === "teacher";
 
     const [posts, setPosts] = useState<Post[]>([]);
-    const [query, setQuery] = useState("");
     const [loading, setLoading] = useState(false);
-
-    // ✅ React Native timeout = number
-    const debounceRef = useRef<number | null>(null);
-    const requestIdRef = useRef(0);
 
     useFocusEffect(
         useCallback(() => {
             fetchAllPosts();
-
-            // cleanup pending debounce on blur
-            return () => {
-                if (debounceRef.current) {
-                    clearTimeout(debounceRef.current);
-                }
-            };
         }, [])
     );
 
-    function scheduleSearch(text: string) {
-        if (debounceRef.current !== null) {
-            clearTimeout(debounceRef.current);
-        }
-
-        debounceRef.current = setTimeout(() => {
-            const trimmed = text.trim();
-
-            if (trimmed === "") {
-                fetchAllPosts();
-            } else {
-                fetchSearchPosts(trimmed);
-            }
-        }, 350);
-    }
-
     async function fetchAllPosts() {
-        const requestId = ++requestIdRef.current;
         setLoading(true);
-
         try {
             const res = await api.get("/posts");
-            if (requestId !== requestIdRef.current) return;
             setPosts(res.data);
         } finally {
-            if (requestId === requestIdRef.current) {
-                setLoading(false);
-            }
+            setLoading(false);
         }
-    }
-
-    async function fetchSearchPosts(text: string) {
-        const requestId = ++requestIdRef.current;
-        setLoading(true);
-
-        try {
-            const res = await api.get("/posts/search", {
-                params: { q: text },
-            });
-            if (requestId !== requestIdRef.current) return;
-            setPosts(res.data);
-        } finally {
-            if (requestId === requestIdRef.current) {
-                setLoading(false);
-            }
-        }
-    }
-
-    function handleChangeText(text: string) {
-        setQuery(text);
-        scheduleSearch(text);
     }
 
     return (
         <View style={{ flex: 1, backgroundColor: colors.background }}>
-            {/* Create Post Button */}
-            {token && (
+            {/* Create Post Button (teacher only) */}
+            {canEdit && (
                 <View style={{ padding: spacing.lg, paddingBottom: spacing.sm }}>
                     <TouchableOpacity
                         onPress={() => navigation.navigate("CreatePost")}
@@ -119,38 +61,10 @@ export function PostsListScreen({ navigation }: Props) {
                             alignItems: "center",
                         }}
                     >
-                        <AppText color={colors.text.inverted}>
-                            Create Post
-                        </AppText>
+                        <AppText color={colors.text.inverted}>Create Post</AppText>
                     </TouchableOpacity>
                 </View>
             )}
-
-            {/* Search Bar */}
-            <View
-                style={{
-                    paddingHorizontal: spacing.lg,
-                    paddingTop: spacing.lg,
-                    paddingBottom: spacing.sm,
-                }}
-            >
-                <TextInput
-                    placeholder="Search posts..."
-                    placeholderTextColor={colors.text.secondary}
-                    value={query}
-                    onChangeText={handleChangeText}
-                    autoCorrect={false}
-                    autoCapitalize="none"
-                    style={{
-                        backgroundColor: colors.surface,
-                        borderRadius: 12,
-                        paddingHorizontal: spacing.md,
-                        paddingVertical: spacing.sm,
-                        fontSize: 15,
-                        color: colors.text.primary,
-                    }}
-                />
-            </View>
 
             {loading && posts.length === 0 ? (
                 <View style={{ flex: 1, justifyContent: "center" }}>
@@ -164,29 +78,16 @@ export function PostsListScreen({ navigation }: Props) {
                         padding: spacing.lg,
                         paddingTop: spacing.sm,
                     }}
-                    ListEmptyComponent={
-                        <AppText
-                            variant="meta"
-                            color={colors.text.inverted}
-                            style={{ textAlign: "center", marginTop: spacing.xl }}
-                        >
-                            No posts found.
-                        </AppText>
-                    }
                     renderItem={({ item }) => (
-                        <TouchableOpacity
-                            activeOpacity={0.85}
-                            onPress={() =>
-                                navigation.navigate("PostDetails", {
-                                    postId: item._id,
-                                })
-                            }
-                        >
-                            <Card>
-                                <AppText
-                                    variant="title"
-                                    style={{ marginBottom: spacing.xs }}
-                                >
+                        <Card>
+                            {/* Tap the card to open details */}
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={() =>
+                                    navigation.navigate("PostDetails", { postId: item._id })
+                                }
+                            >
+                                <AppText variant="title" style={{ marginBottom: spacing.xs }}>
                                     {item.title}
                                 </AppText>
 
@@ -202,11 +103,33 @@ export function PostsListScreen({ navigation }: Props) {
                                     variant="body"
                                     color={colors.text.secondary}
                                     numberOfLines={3}
+                                    style={{ marginBottom: spacing.md }}
                                 >
                                     {item.content}
                                 </AppText>
-                            </Card>
-                        </TouchableOpacity>
+                            </TouchableOpacity>
+
+                            {/* Edit button inside the post card (teacher only) */}
+                            {canEdit && (
+                                <TouchableOpacity
+                                    onPress={() =>
+                                        navigation.navigate("EditPost", {
+                                            postId: item._id,
+                                            title: item.title,
+                                            content: item.content,
+                                        })
+                                    }
+                                    style={{
+                                        backgroundColor: colors.accent,
+                                        borderRadius: 8,
+                                        paddingVertical: spacing.xs,
+                                        alignItems: "center",
+                                    }}
+                                >
+                                    <AppText color={colors.text.inverted}>Edit</AppText>
+                                </TouchableOpacity>
+                            )}
+                        </Card>
                     )}
                 />
             )}

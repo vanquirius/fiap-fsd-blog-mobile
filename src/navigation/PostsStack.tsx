@@ -5,6 +5,7 @@ import { PostsListScreen } from "../screens/posts/PostsListScreen";
 import { PostDetailsScreen } from "../screens/posts/PostDetailsScreen";
 import { LoginScreen } from "../screens/auth/LoginScreen";
 import { CreatePostScreen } from "../screens/posts/CreatePostScreen";
+import { EditPostScreen } from "../screens/posts/EditPostScreen";
 
 import { colors } from "../theme";
 import { AppText } from "../components/AppText";
@@ -15,6 +16,11 @@ export type PostsStackParamList = {
     PostDetails: { postId: string };
     Login: undefined;
     CreatePost: undefined;
+    EditPost: {
+        postId: string;
+        title: string;
+        content: string;
+    };
 };
 
 const Stack = createStackNavigator<PostsStackParamList>();
@@ -86,6 +92,11 @@ export function PostsStack() {
                 name="CreatePost"
                 component={CreatePostScreen}
                 options={{ title: "Create Post" }}
+            />
+            <Stack.Screen
+                name="EditPost"
+                component={EditPostScreen}
+                options={{ title: "Edit Post" }}
             />
             <Stack.Screen
                 name="Login"
